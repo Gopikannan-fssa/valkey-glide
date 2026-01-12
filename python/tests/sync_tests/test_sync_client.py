@@ -10745,6 +10745,136 @@ class TestSyncScripts:
 
         assert "NOSCRIPT" in str(exc_info.value).upper()
 
+    @pytest.mark.parametrize("cluster_mode", [True, False])
+    @pytest.mark.parametrize("protocol", [ProtocolVersion.RESP2, ProtocolVersion.RESP3])
+    def test_sync_eval(self, glide_sync_client: TGlideClient):
+        """Test EVAL command with various Lua scripts."""
+        key1 = get_random_string(10)
+        key2 = get_random_string(10)
+
+        # Test simple script
+        result = glide_sync_client.eval("return 'Hello'")
+        assert result == b"Hello"
+
+        # Test script with arguments
+        result = glide_sync_client.eval("return ARGV[1]", args=["World"])
+        assert result == b"World"
+
+        # Test script with keys
+        glide_sync_client.set(key1, "value1")
+        result = glide_sync_client.eval(
+            "return redis.call('GET', KEYS[1])", keys=[key1]
+        )
+        assert result == b"value1"
+
+        # Test script with keys and arguments
+        result = glide_sync_client.eval(
+            "return redis.call('SET', KEYS[1], ARGV[1])",
+            keys=[key2],
+            args=["value2"],
+        )
+        assert result == OK
+        assert glide_sync_client.get(key2) == b"value2"
+
+        # Test script returning array
+        result = glide_sync_client.eval(
+            "return { KEYS[1], ARGV[1] }", keys=["key1"], args=["arg1"]
+        )
+        assert result == [b"key1", b"arg1"]
+
+        # Test script returning number
+        result = glide_sync_client.eval("return 42")
+        assert result == 42
+
+    @pytest.mark.parametrize("cluster_mode", [True, False])
+    @pytest.mark.parametrize("protocol", [ProtocolVersion.RESP2, ProtocolVersion.RESP3])
+    def test_sync_evalsha(self, glide_sync_client: TGlideClient):
+        """Test EVALSHA command with SHA1 hashes."""
+        key1 = get_random_string(10)
+
+        # First, load the script and get its SHA1
+        script = "return 'Hello from EVALSHA'"
+        sha1 = glide_sync_client.script_load(script)
+        assert isinstance(sha1, bytes)
+        assert len(sha1) == 40  # SHA1 is 40 characters
+
+        # Execute the script using EVALSHA
+        result = glide_sync_client.evalsha(sha1)
+        assert result == b"Hello from EVALSHA"
+
+        # Test EVALSHA with keys and arguments
+        script_with_params = "return redis.call('SET', KEYS[1], ARGV[1])"
+        sha1_params = glide_sync_client.script_load(script_with_params)
+        result = glide_sync_client.evalsha(
+            sha1_params, keys=[key1], args=["evalsha_value"]
+        )
+        assert result == OK
+        assert glide_sync_client.get(key1) == b"evalsha_value"
+
+        # Test EVALSHA with non-existent SHA1 (should raise error)
+        fake_sha1 = "0" * 40
+        with pytest.raises(RequestError) as exc_info:
+            glide_sync_client.evalsha(fake_sha1)
+        assert "NOSCRIPT" in str(exc_info.value).upper()
+
+    @pytest.mark.parametrize("cluster_mode", [True, False])
+    @pytest.mark.parametrize("protocol", [ProtocolVersion.RESP2, ProtocolVersion.RESP3])
+    def test_sync_script_load(self, glide_sync_client: TGlideClient):
+        """Test SCRIPT LOAD command."""
+        # Load a simple script
+        script1 = "return 'Loaded Script 1'"
+        sha1_1 = glide_sync_client.script_load(script1)
+        assert isinstance(sha1_1, bytes)
+        assert len(sha1_1) == 40
+
+        # Verify the script was loaded by checking it exists
+        assert glide_sync_client.script_exists([sha1_1]) == [True]
+
+        # Verify we can execute the loaded script
+        result = glide_sync_client.evalsha(sha1_1)
+        assert result == b"Loaded Script 1"
+
+        # Load another script
+        script2 = "return redis.call('PING')"
+        sha1_2 = glide_sync_client.script_load(script2)
+        assert isinstance(sha1_2, bytes)
+        assert len(sha1_2) == 40
+        assert sha1_1 != sha1_2  # Different scripts should have different hashes
+
+        # Verify both scripts exist
+        assert glide_sync_client.script_exists([sha1_1, sha1_2]) == [True, True]
+
+        # Load the same script again - should return the same SHA1
+        sha1_1_again = glide_sync_client.script_load(script1)
+        assert sha1_1 == sha1_1_again
+
+    @pytest.mark.parametrize("cluster_mode", [True, False])
+    @pytest.mark.parametrize("protocol", [ProtocolVersion.RESP2, ProtocolVersion.RESP3])
+    def test_sync_eval_evalsha_script_load_integration(
+        self, glide_sync_client: TGlideClient
+    ):
+        """Test integration between EVAL, EVALSHA, and SCRIPT LOAD."""
+        key = get_random_string(10)
+
+        # Create a script
+        script = "return redis.call('INCR', KEYS[1])"
+
+        # Method 1: Use EVAL directly
+        result1 = glide_sync_client.eval(script, keys=[key])
+        assert result1 == 1
+
+        # Method 2: Load script then use EVALSHA
+        sha1 = glide_sync_client.script_load(script)
+        result2 = glide_sync_client.evalsha(sha1, keys=[key])
+        assert result2 == 2
+
+        # Method 3: Use EVAL again (script should already be cached)
+        result3 = glide_sync_client.eval(script, keys=[key])
+        assert result3 == 3
+
+        # Verify final value
+        assert int(glide_sync_client.get(key)) == 3
+
     @pytest.mark.skip_if_version_below("9.0.0")
     @pytest.mark.parametrize("cluster_mode", [True, False])
     @pytest.mark.parametrize("protocol", [ProtocolVersion.RESP2, ProtocolVersion.RESP3])

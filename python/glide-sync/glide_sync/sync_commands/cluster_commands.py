@@ -1299,6 +1299,28 @@ class ClusterCommands(CoreCommands):
         """
         return cast(TOK, self._execute_command(RequestType.ScriptKill, [], route))
 
+    def script_load(self, script: TEncodable, route: Optional[Route] = None) -> bytes:
+        """
+        Loads a Lua script into the script cache without executing it.
+
+        See [valkey.io](https://valkey.io/commands/script-load) for more details.
+
+        Args:
+            script (TEncodable): The Lua script to load.
+            route (Optional[Route]): The command will be routed to all primary nodes, unless `route` is provided, in which
+                case the client will route the command to the nodes defined by `route`. Defaults to None.
+
+        Returns:
+            bytes: The SHA1 hash of the script.
+
+        Examples:
+            >>> script = "return 'Hello, World!'"
+            >>> sha1 = client.script_load(script)
+            >>> print(sha1)
+                b'a42059b356c875f0717db19a51f6aaca9ae659ea'
+        """
+        return cast(bytes, self._execute_command(RequestType.ScriptLoad, [script], route))
+
     def invoke_script(
         self,
         script: Script,
