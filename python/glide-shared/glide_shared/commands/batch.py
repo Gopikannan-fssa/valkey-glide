@@ -2617,6 +2617,82 @@ class BaseBatch:
             args.extend(arguments)
         return self.append_command(RequestType.FCallReadOnly, args)
 
+    def eval(
+        self: TBatch,
+        script: TEncodable,
+        keys: Optional[List[TEncodable]] = None,
+        args: Optional[List[TEncodable]] = None,
+    ) -> TBatch:
+        """
+        Executes a Lua script on the server.
+
+        See [valkey.io](https://valkey.io/commands/eval/) for more details.
+
+        Args:
+            script (TEncodable): The Lua script to execute.
+            keys (Optional[List[TEncodable]]): A list of keys accessed by the script.
+                To ensure the correct execution of scripts, both in standalone and clustered deployments,
+                all names of keys that a script accesses must be explicitly provided as `keys`.
+            args (Optional[List[TEncodable]]): A list of arguments for the script.
+
+        Command Response:
+            TResult: The return value depends on the script that was executed.
+        """
+        command_args = [script]
+        if keys is not None:
+            command_args.append(str(len(keys)))
+            command_args.extend(keys)
+        else:
+            command_args.append(str(0))
+        if args is not None:
+            command_args.extend(args)
+        return self.append_command(RequestType.Eval, command_args)
+
+    def evalsha(
+        self: TBatch,
+        sha1: TEncodable,
+        keys: Optional[List[TEncodable]] = None,
+        args: Optional[List[TEncodable]] = None,
+    ) -> TBatch:
+        """
+        Executes a Lua script by its SHA1 hash on the server.
+
+        See [valkey.io](https://valkey.io/commands/evalsha/) for more details.
+
+        Args:
+            sha1 (TEncodable): The SHA1 hash of the script to execute.
+            keys (Optional[List[TEncodable]]): A list of keys accessed by the script.
+                To ensure the correct execution of scripts, both in standalone and clustered deployments,
+                all names of keys that a script accesses must be explicitly provided as `keys`.
+            args (Optional[List[TEncodable]]): A list of arguments for the script.
+
+        Command Response:
+            TResult: The return value depends on the script that was executed.
+        """
+        command_args = [sha1]
+        if keys is not None:
+            command_args.append(str(len(keys)))
+            command_args.extend(keys)
+        else:
+            command_args.append(str(0))
+        if args is not None:
+            command_args.extend(args)
+        return self.append_command(RequestType.EvalSha, command_args)
+
+    def script_load(self: TBatch, script: TEncodable) -> TBatch:
+        """
+        Loads a Lua script into the script cache without executing it.
+
+        See [valkey.io](https://valkey.io/commands/script-load) for more details.
+
+        Args:
+            script (TEncodable): The Lua script to load.
+
+        Command Response:
+            bytes: The SHA1 hash of the script.
+        """
+        return self.append_command(RequestType.ScriptLoad, [script])
+
     def function_stats(self: TBatch) -> TBatch:
         """
         Returns information about the function that's currently running and information about the

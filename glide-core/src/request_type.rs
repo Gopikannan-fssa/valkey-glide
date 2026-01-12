@@ -804,6 +804,9 @@ impl From<::protobuf::EnumOrUnknown<ProtobufRequestType>> for RequestType {
             ProtobufRequestType::SlowLogReset => RequestType::SlowLogReset,
             ProtobufRequestType::SwapDb => RequestType::SwapDb,
             ProtobufRequestType::Sync => RequestType::Sync,
+            ProtobufRequestType::Eval => RequestType::Eval,
+            ProtobufRequestType::EvalSha => RequestType::EvalSha,
+            ProtobufRequestType::ScriptLoad => RequestType::ScriptLoad,
 
             _ => todo!(),
         }
@@ -1198,6 +1201,9 @@ impl RequestType {
             RequestType::MemoryPurge => Some(get_two_word_command("MEMORY", "PURGE")),
             RequestType::MemoryStats => Some(get_two_word_command("MEMORY", "STATS")),
             RequestType::MemoryUsage => Some(get_two_word_command("MEMORY", "USAGE")),
+            RequestType::Eval => Some(cmd("EVAL")),
+            RequestType::EvalSha => Some(cmd("EVALSHA")),
+            RequestType::ScriptLoad => Some(get_two_word_command("SCRIPT", "LOAD")),
             _ => todo!(),
         }
     }

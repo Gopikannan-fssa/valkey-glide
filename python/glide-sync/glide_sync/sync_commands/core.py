@@ -7116,6 +7116,92 @@ class CoreCommands(Protocol):
             self._execute_command(RequestType.FCallReadOnly, args),
         )
 
+    def eval(
+        self,
+        script: TEncodable,
+        keys: Optional[List[TEncodable]] = None,
+        args: Optional[List[TEncodable]] = None,
+    ) -> TResult:
+        """
+        Executes a Lua script on the server.
+
+        See [valkey.io](https://valkey.io/commands/eval/) for more details.
+
+        Note:
+            When in cluster mode, all keys in `keys` must map to the same hash slot.
+
+        Args:
+            script (TEncodable): The Lua script to execute.
+            keys (Optional[List[TEncodable]]): A list of keys accessed by the script.
+                To ensure the correct execution of scripts, both in standalone and clustered deployments,
+                all names of keys that a script accesses must be explicitly provided as `keys`.
+            args (Optional[List[TEncodable]]): A list of arguments for the script.
+
+        Returns:
+            TResult: The return value depends on the script that was executed.
+
+        Examples:
+            >>> client.eval("return { KEYS[1], ARGV[1] }", keys=["key1"], args=["arg1"])
+                [b"key1", b"arg1"]  # The script returns the first key and argument
+
+            >>> client.eval("return 42")
+                42  # The script returns a number
+        """
+        command_args: List[TEncodable] = [script]
+        if keys is not None:
+            command_args.append(str(len(keys)))
+            command_args.extend(keys)
+        else:
+            command_args.append(str(0))
+        if args is not None:
+            command_args.extend(args)
+        return cast(
+            TResult,
+            self._execute_command(RequestType.Eval, command_args),
+        )
+
+    def evalsha(
+        self,
+        sha1: TEncodable,
+        keys: Optional[List[TEncodable]] = None,
+        args: Optional[List[TEncodable]] = None,
+    ) -> TResult:
+        """
+        Executes a Lua script by its SHA1 hash on the server.
+
+        See [valkey.io](https://valkey.io/commands/evalsha/) for more details.
+
+        Note:
+            When in cluster mode, all keys in `keys` must map to the same hash slot.
+
+        Args:
+            sha1 (TEncodable): The SHA1 hash of the script to execute.
+            keys (Optional[List[TEncodable]]): A list of keys accessed by the script.
+                To ensure the correct execution of scripts, both in standalone and clustered deployments,
+                all names of keys that a script accesses must be explicitly provided as `keys`.
+            args (Optional[List[TEncodable]]): A list of arguments for the script.
+
+        Returns:
+            TResult: The return value depends on the script that was executed.
+
+        Examples:
+            >>> sha1 = "a42059b356c875f0717db19a51f6aaca9ae659ea"
+            >>> client.evalsha(sha1, keys=["key1"], args=["arg1"])
+                [b"key1", b"arg1"]  # The script returns the first key and argument
+        """
+        command_args: List[TEncodable] = [sha1]
+        if keys is not None:
+            command_args.append(str(len(keys)))
+            command_args.extend(keys)
+        else:
+            command_args.append(str(0))
+        if args is not None:
+            command_args.extend(args)
+        return cast(
+            TResult,
+            self._execute_command(RequestType.EvalSha, command_args),
+        )
+
     def watch(self, keys: List[TEncodable]) -> TOK:
         """
         Marks the given keys to be watched for conditional execution of an atomic batch (Transaction).
